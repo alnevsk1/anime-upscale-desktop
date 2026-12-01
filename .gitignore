@@ -1,0 +1,16 @@
+/anime/
+/reports/
+/results/
+/build/
+/Real-ESRGAN/
+/command.txt
+/environment.yml
+/Measure-VulkanUpscale.ps1
+**/bin/
+**/obj/
+.vs/
+.env*
+secrets/
+credentials*
+*.key
+/deps/

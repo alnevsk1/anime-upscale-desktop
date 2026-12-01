@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Version>0.1.0-beta.1</Version>
+    <DebugType>none</DebugType>
+    <AssemblyName>AnimeUpscale</AssemblyName>
+  </PropertyGroup>
+  <PropertyGroup>
+    <AppHostDotNetSearch>AppRelative;Global</AppHostDotNetSearch>
+    <AppHostRelativeDotNet>runtime</AppHostRelativeDotNet>
+    <VCRedistVersion Condition="'$(VCRedistVersion)' == ''">14.44.35112</VCRedistVersion>
+    <NcnnSdk Condition="'$(NcnnSdk)' == ''">$(MSBuildProjectDirectory)/../build/ncnn-sdk/ncnn-20261020-windows-vs2022-shared/x64</NcnnSdk>
+    <VsBuildTools Condition="'$(VsBuildTools)' == ''">$(MSBuildProgramFiles32)/Microsoft Visual Studio/2022/BuildTools</VsBuildTools>
+    <VulkanDir Condition="'$(VulkanDir)' == ''">$(MSBuildProjectDirectory)/../reports/vulkan-probe/runtime</VulkanDir>
+  </PropertyGroup>
+  <!-- Pass -p:FfmpegDir=.../bin to publish a portable Windows x64 folder. -->
+  <Target Name="BundleLocalTools" AfterTargets="Publish" Condition="'$(FfmpegDir)' != ''">
+    <MakeDir Directories="$(PublishDir)/tools" />
+    <Exec Command="call &quot;$(VsBuildTools)/VC/Auxiliary/Build/vcvars64.bat&quot; &amp;&amp; cl /nologo /O2 /EHsc /std:c++17 /MD /I&quot;$(NcnnSdk)/include/ncnn&quot; &quot;$(MSBuildProjectDirectory)/StreamWorker.cpp&quot; /Fo&quot;$(IntermediateOutputPath)StreamWorker.obj&quot; /Fe&quot;$(PublishDir)/tools/StreamWorker.exe&quot; /link &quot;$(NcnnSdk)/lib/ncnn.lib&quot;" />
+    <ItemGroup>
+      <VideoTool Include="$(FfmpegDir)/ffmpeg.exe;$(FfmpegDir)/ffprobe.exe;$(NcnnSdk)/bin/ncnn.dll;$(VsBuildTools)/VC/Redist/MSVC/$(VCRedistVersion)/x64/Microsoft.VC143.CRT/*.dll;$(VsBuildTools)/VC/Redist/MSVC/$(VCRedistVersion)/x64/Microsoft.VC143.OpenMP/vcomp140.dll" />
+      <Model Include="$(VulkanDir)/models/realesr-animevideov3-*.bin;$(VulkanDir)/models/realesr-animevideov3-*.param" />
+      <Runtimehostfxr Include="$(NetCoreRoot)host/fxr/**/*" />
+      <RuntimesharedMicrosoftNETCoreApp Include="$(NetCoreRoot)shared/Microsoft.NETCore.App/**/*" />
+      <RuntimesharedMicrosoftWindowsDesktopApp Include="$(NetCoreRoot)shared/Microsoft.WindowsDesktop.App/**/*" />
+      <RuntimeNotice Include="$(NetCoreRoot)LICENSE.txt;$(NetCoreRoot)ThirdPartyNotices.txt" />
+      <MediaNotice Include="$(FfmpegDir)/../LICENSE;$(FfmpegDir)/../README.txt" Condition="Exists('$(FfmpegDir)/../LICENSE')" />
+    </ItemGroup>
+    <Error Condition="!Exists('$(VulkanDir)/models/realesr-animevideov3-x3.param')" Text="The Vulkan archive with animevideov3 models is required." />
+    <Copy SourceFiles="@(VideoTool)" DestinationFolder="$(PublishDir)/tools" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(Model)" DestinationFolder="$(PublishDir)/tools/models" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(Runtimehostfxr)" Condition="$([System.String]::Copy('%(Runtimehostfxr.RecursiveDir)').StartsWith('10.0.'))" DestinationFolder="$(PublishDir)/runtime/host/fxr/%(Runtimehostfxr.RecursiveDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(RuntimesharedMicrosoftNETCoreApp)" Condition="$([System.String]::Copy('%(RuntimesharedMicrosoftNETCoreApp.RecursiveDir)').StartsWith('10.0.'))" DestinationFolder="$(PublishDir)/runtime/shared/Microsoft.NETCore.App/%(RuntimesharedMicrosoftNETCoreApp.RecursiveDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(RuntimesharedMicrosoftWindowsDesktopApp)" Condition="$([System.String]::Copy('%(RuntimesharedMicrosoftWindowsDesktopApp.RecursiveDir)').StartsWith('10.0.'))" DestinationFolder="$(PublishDir)/runtime/shared/Microsoft.WindowsDesktop.App/%(RuntimesharedMicrosoftWindowsDesktopApp.RecursiveDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(RuntimeNotice)" DestinationFolder="$(PublishDir)/runtime" />
+    <Copy SourceFiles="$(MSBuildProjectDirectory)/../licenses/ncnn.txt" DestinationFiles="$(PublishDir)/tools/ncnn-LICENSE.txt" />
+    <Copy SourceFiles="$(MSBuildProjectDirectory)/../LICENSE;$(MSBuildProjectDirectory)/../THIRD_PARTY.md;$(MSBuildProjectDirectory)/../README.md" DestinationFolder="$(PublishDir)" />
+    <Copy SourceFiles="@(MediaNotice)" DestinationFolder="$(PublishDir)/tools/ffmpeg-notices" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(MSBuildProjectDirectory)/../licenses/Real-ESRGAN.txt" DestinationFiles="$(PublishDir)/tools/Real-ESRGAN-LICENSE.txt" />
+  </Target>
+</Project>

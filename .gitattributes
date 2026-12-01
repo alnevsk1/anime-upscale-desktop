@@ -1,0 +1,10 @@
+* text=auto
+*.cs text eol=lf
+*.cpp text eol=lf
+*.csproj text eol=lf
+*.py text eol=lf
+*.ipynb text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.toml text eol=lf
+*.md text eol=lf
