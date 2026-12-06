@@ -1,34 +1,32 @@
 # Anime Upscale
 
-Приложение для Windows x64, которое увеличивает разрешение аниме до 1440p или 2160p (4K UHD). Видео обрабатывается локально на видеокарте через Vulkan. Для запуска нужны совместимая видеокарта и драйвер. Python, CUDA и .NET SDK устанавливать не требуется.
+Upscale anime videos to 1440p or 2160p (4K UHD) on a Windows x64 PC. Video processing runs locally on your GPU using Vulkan. You need a Vulkan-compatible GPU and driver. The portable download includes the application runtime, model and video tools.
 
-## Запуск
+## Getting started
 
-1. Скачайте **AnimeUpscale-v0.1.0-beta.1-win-x64.zip** из [GitHub Releases](https://github.com/alnevsk1/anime-upscale-desktop/releases/tag/v0.1.0-beta.1).
-2. Распакуйте архив целиком и запустите `AnimeUpscale.exe`.
-3. Перетащите видео в окно, выберите разрешение и нажмите **Улучшить видео**. Укажите новое имя файла. Можно наблюдать за скоростью и отменить обработку.
+1. Download **AnimeUpscale-v0.1.0-beta.2-win-x64.zip** from [GitHub Releases](https://github.com/alnevsk1/anime-upscale-desktop/releases/tag/v0.1.0-beta.2).
+2. Extract the entire archive and open `AnimeUpscale.exe`.
+3. Drop a video into the window, choose an output resolution and click **Upscale video**. Choose a new filename for the result. The window shows processing speed and lets you cancel the export.
 
-Пропорции кадра сохраняются. Результат записывается в MP4 с видео H.264 и аудиодорожками AAC. На вход подходят обычные 8-битные SDR-видео, в том числе в MP4, MKV и TS. Максимальное увеличение по высоте — ×4. HDR, чересстрочное видео, дорожки субтитров и вложения в этой бете не поддерживаются. Видео с переменной частотой кадров приводится к постоянной частоте.
+Anime Upscale accepts common 8-bit SDR videos, including MP4, MKV and TS files. It preserves the aspect ratio and exports an MP4 with H.264 video and AAC audio. The maximum output height is four times the input height. HDR, interlaced video, subtitle tracks and attachments are unsupported in this beta. Variable-frame-rate input is converted to a constant frame rate.
 
-## Обработка
+## How it works
 
-Интерфейс написан на C# и WPF. FFmpeg декодирует кадры в RGB24. Отдельный C++-процесс загружает модель `realesr-animevideov3` один раз, обрабатывает перекрывающиеся участки кадра через ncnn/Vulkan и передаёт результат кодировщику через память. Временный MP4 переименовывается после успешного экспорта.
+The desktop interface uses C# and WPF. FFmpeg decodes frames to RGB24. A C++ worker loads the `realesr-animevideov3` model once per video, upscales frames through ncnn and Vulkan, and sends the results to the encoder through memory. The application renames the temporary MP4 when the export succeeds.
 
-На RTX 4060 тестовый фрагмент 1280×720 длительностью 20 секунд (473 кадра) был экспортирован в 2560×1440 за 126 секунд. Потоковый билд также был опробован пользователем на ноутбуке с AMD Radeon Graphics. Скорость зависит от видео, GPU и CPU.
+The worker normally processes overlapping tiles. On desktop GeForce RTX 4060 GPUs with at least 3 GiB of available GPU memory, it can process an entire 720p frame at once. In two local runs, a 473-frame clip took 74–84 seconds to export from 1280×720 to 2560×1440, compared with 112–118 seconds in beta.1. The earlier streaming build was also tested on a laptop with AMD Radeon Graphics. Export times depend on the input, GPU and CPU.
 
-## Сборка из исходников
+## Building from source
 
-Понадобятся Windows x64, .NET 10 SDK с Windows Desktop Runtime и Visual Studio 2022 Build Tools с MSVC x64, Windows SDK и распространяемыми библиотеками CRT/OpenMP. Для проверенной сборки использовались SDK 10.0.404 и MSVC 14.44.
+Use Windows x64, the .NET 10 SDK with the Windows Desktop Runtime, and Visual Studio 2022 Build Tools with the MSVC x64 compiler, Windows SDK and redistributable CRT/OpenMP libraries. The release build used .NET SDK 10.0.404 and MSVC 14.44.
 
-Подготовьте три каталога:
-
-| Переменная | Содержимое |
+| Variable | Directory |
 | --- | --- |
-| `$ncnn` | Каталог `x64` с `include`, `lib` и `bin` из [ncnn 20261020 для VS 2022, shared](https://github.com/Tencent/ncnn/releases/download/20261020/ncnn-20261020-windows-vs2022-shared.zip). |
-| `$models` | Каталог, содержащий папку `models` из [архива Real-ESRGAN для Windows](https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesrgan-ncnn-vulkan-20220424-windows.zip). Нужны пары `.param` и `.bin` для ×2, ×3 и ×4. |
-| `$ffmpeg` | Папка `bin` из [FFmpeg для Windows от Gyan](https://github.com/GyanD/codexffmpeg/releases/tag/8.0) с `ffmpeg.exe` и `ffprobe.exe`. Для беты использовался 8.0 full build. Сохраните соседние файлы LICENSE и README.txt. |
+| `$ncnn` | The `x64` directory containing `include`, `lib` and `bin` from [ncnn 20261020 for VS 2022, shared](https://github.com/Tencent/ncnn/releases/download/20261020/ncnn-20261020-windows-vs2022-shared.zip). |
+| `$models` | The directory containing the `models` folder from the [Real-ESRGAN Windows archive](https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesrgan-ncnn-vulkan-20220424-windows.zip). Keep the ×2, ×3 and ×4 pairs of `.param` and `.bin` files. |
+| `$ffmpeg` | The `bin` directory containing `ffmpeg.exe` and `ffprobe.exe` from [Gyan's FFmpeg 8.0 full Windows build](https://github.com/GyanD/codexffmpeg/releases/tag/8.0). Keep the `LICENSE` and `README.txt` files in its parent directory. |
 
-Пример для PowerShell из корня репозитория. Подставьте свои пути:
+Run these commands from the repository root in PowerShell, adjusting the dependency paths to match your installation.
 
 ```powershell
 $ncnn = (Resolve-Path '.\deps\ncnn-20261020-windows-vs2022-shared\x64').Path
@@ -40,6 +38,6 @@ dotnet publish Desktop/AnimeUpscale.csproj -c Release -o build/AnimeUpscale `
 .\build\AnimeUpscale\AnimeUpscale.exe
 ```
 
-По умолчанию проект ищет VS 2022 Build Tools в стандартном каталоге и VC Redist версии 14.44.35112. Если они отличаются, передайте `-p:VsBuildTools=...` и `-p:VCRedistVersion=...`. Версию redist можно посмотреть в `VC\Redist\MSVC` внутри установки Visual Studio.
+By default, the project uses the standard VS 2022 Build Tools location and VC Redist version 14.44.35112. Override them with `-p:VsBuildTools=...` and `-p:VCRedistVersion=...` if needed. Installed redistributable versions are listed under `VC\Redist\MSVC` in your Visual Studio installation.
 
-Исходный код приложения распространяется по [MIT](LICENSE). Условия распространения движка, моделей и видеокомпонентов перечислены в [THIRD_PARTY.md](THIRD_PARTY.md).
+The application source code is available under the [MIT license](LICENSE). See [third-party notices](THIRD_PARTY.md) for the engine, models and video tools.

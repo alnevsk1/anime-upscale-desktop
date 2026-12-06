@@ -61,7 +61,7 @@ internal static class VideoJob
 
     public static async Task Run(string source, string destination, int height, Action<double,string> update, CancellationToken token)
     {
-        if (File.Exists(destination)) throw new IOException("Выбранный файл уже существует. Выберите новое имя.");
+        if (File.Exists(destination)) throw new IOException("The output file already exists. Choose a different name.");
         using var probe = new Child("ffprobe", ["-v","error","-show_format","-show_streams","-of","json",source], token, output:true);
         string json = await probe.Process.StandardOutput.ReadToEndAsync(token);
         await probe.Check(token);
@@ -69,31 +69,31 @@ internal static class VideoJob
         var streams = meta.RootElement.GetProperty("streams").EnumerateArray().ToArray();
         var video = streams.FirstOrDefault(s => s.GetProperty("codec_type").GetString()=="video" &&
             (!s.TryGetProperty("disposition", out var d) || Number(d,"attached_pic")==0));
-        if (video.ValueKind == JsonValueKind.Undefined) throw new IOException("Видеодорожка не найдена.");
+        if (video.ValueKind == JsonValueKind.Undefined) throw new IOException("The file contains no video track.");
         if (streams.Any(s => s.GetProperty("codec_type").GetString() is "subtitle" or "attachment"))
-            throw new IOException("В файле есть субтитры или вложения. Эта версия пока поддерживает только видео и звук.");
+            throw new IOException("This file contains subtitles or attachments. Choose a file with only video and audio tracks.");
         if (video.TryGetProperty("field_order",out var field) && field.GetString() is not ("unknown" or "progressive"))
-            throw new IOException("Для этого видео требуется деинтерлейсинг.");
+            throw new IOException("Deinterlace this video before upscaling it.");
         if (video.TryGetProperty("color_transfer",out var transfer) && transfer.GetString() is "smpte2084" or "arib-std-b67")
-            throw new IOException("HDR пока не поддерживается.");
+            throw new IOException("HDR video is not supported.");
         if (video.TryGetProperty("side_data_list",out var side) && side.EnumerateArray().Any(s => Number(s,"rotation") != 0))
-            throw new IOException("Видео с поворотом пока не поддерживается.");
+            throw new IOException("Videos with rotation metadata are not supported.");
         string pix = video.GetProperty("pix_fmt").GetString() ?? "";
         if (pix is not ("yuv420p" or "yuvj420p" or "yuv422p" or "yuv444p" or "nv12" or "rgb24" or "bgr24"))
-            throw new IOException($"Формат пикселей {pix} пока не поддерживается. Выберите 8-битное SDR-видео.");
+            throw new IOException($"Unsupported pixel format ({pix}). Choose an 8-bit SDR video.");
         int h=(int)Number(video,"height"), w=(int)Number(video,"width");
-        if (h<=0 || w<=0 || height<=h || height>4*h) throw new IOException("Выберите увеличение в пределах возможностей модели (до ×4).");
+        if (h<=0 || w<=0 || height<=h || height>4*h) throw new IOException("Choose an output height greater than the input height and no more than four times as large.");
         string rate = video.GetProperty("avg_frame_rate").GetString() ?? "";
         var parts = rate.Split('/');
         if (parts.Length!=2 || !double.TryParse(parts[0],Inv,out var num) || !double.TryParse(parts[1],Inv,out var den) || den<=0 || num/den is <=0 or >120)
-            throw new IOException("Не удалось определить частоту кадров.");
+            throw new IOException("Could not determine the video frame rate.");
         double fps=num/den, sar=1;
         if (video.TryGetProperty("sample_aspect_ratio",out var aspect)) {
             var a=aspect.ToString().Split(':');
             if (a.Length==2 && double.TryParse(a[0],Inv,out var x) && double.TryParse(a[1],Inv,out var y) && x>0 && y>0) sar=x/y;
         }
         int width=checked(2*(int)Math.Round(w*sar*height/h/2));
-        if(width<2 || width>8192) throw new IOException("Неподдерживаемая ширина результата.");
+        if(width<2 || width>8192) throw new IOException("The output width is outside the supported range.");
         int scale=Math.Clamp((int)Math.Ceiling((double)height/h),2,4);
         var format=meta.RootElement.GetProperty("format");
         double duration=Number(format,"duration");
@@ -126,12 +126,12 @@ internal static class VideoJob
                 await encoder.Process.StandardInput.BaseStream.WriteAsync(upscaled,token);
                 done++;
                 double speed=done/timer.Elapsed.TotalSeconds;
-                update(duration>0?Math.Min(99,100*done/(fps*duration)):0,$"{width} × {height}   ·   {speed:F1} кадр/с   ·   {done} кадров");
+                update(duration>0?Math.Min(99,100*done/(fps*duration)):0,$"{width} × {height}   ·   {speed:F1} fps   ·   Frames: {done}");
             }
             engine.Process.StandardInput.Close();
             await engine.Check(token);
             await decoder.Check(token);
-            if(done==0) throw new IOException("Не удалось прочитать кадры.");
+            if(done==0) throw new IOException("Could not read any video frames.");
             encoder.Process.StandardInput.Close();
             await encoder.Check(token);
             token.ThrowIfCancellationRequested();

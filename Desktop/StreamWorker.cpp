@@ -52,12 +52,23 @@ static void run(int w,int h,int scale,const std::wstring& model)
     auto device=ncnn::get_gpu_device(gpu);
     if (!device) throw std::runtime_error("Could not open Vulkan GPU");
     unsigned budget=device->get_heap_budget(); // MiB available to the process.
+    const auto& info = ncnn::get_gpu_info(gpu);
+    // Benchmarked with the animevideov3 graph on the desktop GeForce RTX 4060.
+    const bool desktop4060 = info.vendor_id() == 0x10de && info.device_id() == 0x2882;
     int tile=budget>=2048 ? 384 : budget>=768 ? 256 : 128;
-    std::fprintf(stderr,"Vulkan: %s, tile %d\n",ncnn::get_gpu_info(gpu).device_name(),tile);
+    const bool fullFrame = desktop4060 && budget >= 3072 && std::max(w,h) <= 1280 && std::min(w,h) <= 720;
+    if (fullFrame)
+        tile = std::max(w,h); // Process up to a 720p frame without overlapping tiles.
+    std::fprintf(stderr,"Vulkan: %s, tile %d\n",info.device_name(),tile);
     ncnn::Net net;
     net.set_vulkan_device(gpu);
     net.opt.use_vulkan_compute=true;
     net.opt.num_threads=2;
+    if (fullFrame) {
+        net.opt.use_winograd_convolution = false;
+        // Keep FP16 storage, but avoid the accuracy loss seen with FP16 arithmetic.
+        net.opt.use_fp16_arithmetic = false;
+    }
     if (net.load_param((model+L".param").c_str()) || net.load_model((model+L".bin").c_str()))
         throw std::runtime_error("Cannot load animevideov3 weights");
     Bytes src(size_t(w)*h*3), dst(src.size()*scale*scale), pixels;
